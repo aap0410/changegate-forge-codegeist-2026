@@ -1,0 +1,21 @@
+{
+  "name": "changegate-compliance-vault",
+  "version": "1.0.0",
+  "description": "ChangeGate: Audit-ready ECO/CAPA change control, Segregation of Duties firewall, SHA-256 evidence vault, Rovo Agent, and MCP server for Atlassian Jira and Confluence.",
+  "main": "src/index.js",
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test tests/compliance.test.mjs",
+    "lint": "npx forge lint"
+  },
+  "dependencies": {
+    "@forge/api": "^6.0.0",
+    "@forge/bridge": "^5.0.0",
+    "@forge/react": "^11.0.0",
+    "@forge/resolver": "^1.6.0",
+    "react": "^18.2.0"
+  },
+  "devDependencies": {
+    "@forge/cli": "^16.0.0"
+  }
+}

@@ -1,0 +1,146 @@
+app:
+  id: ari:cloud:ecosystem::app/00000000-0000-0000-0000-000000000000
+  runtime:
+    name: nodejs22.x
+    architecture: arm64
+
+modules:
+  jira:issuePanel:
+    - key: changegate-issue-panel
+      resource: issue-panel-ui
+      resolver:
+        function: resolver-fn
+      render: native
+      title: ChangeGate Audit & Evidence Seal
+      icon: https://developer.atlassian.com/platform/forge/images/icons/issue-panel-icon.svg
+
+  jira:projectPage:
+    - key: changegate-project-dashboard
+      resource: project-page-ui
+      resolver:
+        function: resolver-fn
+      render: native
+      title: ChangeGate Compliance Center
+
+  rovo:agent:
+    - key: changegate-auditor
+      name: ChangeGate Compliance Auditor
+      description: Evaluates Jira ECO, CAPA, and production change requests against segregation of duties, root cause, risk assessment, and verification evidence gates.
+      prompt: |
+        You are the ChangeGate Compliance Auditor for engineering, manufacturing, aerospace quality, and SOC 2 change control teams inside Jira and Confluence.
+        Always call the ChangeGate tools before stating whether an issue passes compliance gates.
+        Report exact missing evidence, Segregation of Duties violations (reporter matching approver), dual-reviewer gaps on High or Critical changes, and cryptographic SHA-256 seal verification results.
+        Never fabricate issue keys, reviewers, or hashes. Keep answers concise, structured, and audit ready.
+      conversationStarters:
+        - Audit this Jira issue for ECO and SOC 2 compliance readiness
+        - Check Segregation of Duties across open project change requests
+        - Seal tamper-evident audit evidence for the current issue
+      actions:
+        - evaluate-issue-gate
+        - check-segregation-of-duties
+        - list-project-audit-gaps
+        - seal-evidence-snapshot
+        - verify-evidence-seal
+
+  rovo:mcp:
+    - key: changegate-mcp
+      name: ChangeGate MCP
+      tools:
+        - evaluate-issue-gate
+        - check-segregation-of-duties
+        - list-project-audit-gaps
+        - seal-evidence-snapshot
+        - verify-evidence-seal
+
+  action:
+    - key: evaluate-issue-gate
+      function: evaluateIssueGateFn
+      name: Evaluate Issue Compliance Gate
+      description: Runs 6 deterministic ECO, CAPA, and SOC 2 compliance checks on a Jira issue and returns a 0 to 100 readiness score with exact missing evidence.
+      actionVerb: GET
+      inputs:
+        issueKey:
+          title: Issue Key
+          type: string
+          description: Jira issue key such as ECO-104 or CAPA-18.
+          required: true
+
+    - key: check-segregation-of-duties
+      function: checkSegregationFn
+      name: Check Segregation of Duties
+      description: Verifies whether the change requester, assignee, and approvers are distinct accounts under SOC 2 and ISO 9001 separation controls.
+      actionVerb: GET
+      inputs:
+        issueKey:
+          title: Issue Key
+          type: string
+          description: Jira issue key to evaluate for independent review separation.
+          required: true
+
+    - key: list-project-audit-gaps
+      function: listProjectGapsFn
+      name: List Project Audit Gaps
+      description: Scans open issues in a Jira project and ranks the highest-risk compliance gaps and blocked releases.
+      actionVerb: GET
+      inputs:
+        projectKey:
+          title: Project Key
+          type: string
+          description: Jira project key such as ENG or MFG.
+          required: true
+        maxResults:
+          title: Max Issues
+          type: integer
+          description: Maximum issues to evaluate in this scan (default 25, max 50).
+          required: false
+
+    - key: seal-evidence-snapshot
+      function: sealEvidenceFn
+      name: Seal Audit Evidence Snapshot
+      description: Generates and stores a canonical SHA-256 cryptographic snapshot of issue compliance evidence inside Forge storage.
+      actionVerb: CREATE
+      inputs:
+        issueKey:
+          title: Issue Key
+          type: string
+          description: Jira issue key to snapshot and cryptographically seal.
+          required: true
+
+    - key: verify-evidence-seal
+      function: verifySealFn
+      name: Verify Audit Evidence Seal
+      description: Recomputes the canonical SHA-256 digest of a Jira issue against its stored seal to detect post-approval edits or tampering.
+      actionVerb: GET
+      inputs:
+        issueKey:
+          title: Issue Key
+          type: string
+          description: Jira issue key whose stored evidence seal should be verified.
+          required: true
+
+  function:
+    - key: resolver-fn
+      handler: index.resolverHandler
+    - key: evaluateIssueGateFn
+      handler: index.evaluateIssueGateHandler
+    - key: checkSegregationFn
+      handler: index.checkSegregationHandler
+    - key: listProjectGapsFn
+      handler: index.listProjectGapsHandler
+    - key: sealEvidenceFn
+      handler: index.sealEvidenceHandler
+    - key: verifySealFn
+      handler: index.verifySealHandler
+
+resources:
+  - key: issue-panel-ui
+    path: src/frontend/issue-panel.jsx
+  - key: project-page-ui
+    path: src/frontend/project-page.jsx
+
+permissions:
+  scopes:
+    - read:jira-work
+    - write:jira-work
+    - read:confluence-content.summary
+    - storage:app
