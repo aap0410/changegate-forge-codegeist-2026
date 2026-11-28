@@ -37,6 +37,7 @@ const {
   issueUpdatedTriggerHandler,
   workflowValidatorHandler,
 } = require("../src/index.js");
+import { buildDemoIssuePayloads } from "../scripts/seed-jira-demo.mjs";
 
 function makeSampleIssue(overrides = {}) {
   const base = {
@@ -301,6 +302,19 @@ test("workflowValidatorHandler allows compliant issues and blocks gaps or post-s
   const blockDrift = await workflowValidatorHandler({ issue: { key: "REL-101" } }, { api: mockApi, store });
   assert.equal(blockDrift.result, false);
   assert.ok(blockDrift.errorMessage.includes("EVIDENCE_DRIFT_DETECTED"));
+});
+
+test("buildDemoIssuePayloads creates 3 valid Jira ADF demo scenarios", () => {
+  const items = buildDemoIssuePayloads("aero");
+  assert.equal(items.length, 3);
+  assert.equal(items[0].fields.project.key, "AERO");
+  assert.equal(items[0].fields.priority.name, "High");
+  assert.equal(items[1].scenario, "sod_self_approval_violation");
+  assert.equal(items[2].fields.priority.name, "Critical");
+  for (const item of items) {
+    assert.equal(item.fields.description.type, "doc");
+    assert.equal(item.fields.description.version, 1);
+  }
 });
 
 test("manifest.yml, docs site HTML, and all Markdown files satisfy Codegeist requirements and zero-dash rule", () => {

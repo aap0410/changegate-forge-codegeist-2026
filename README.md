@@ -33,11 +33,12 @@ npm install
 npm test
 ```
 
-Deploy to your free Atlassian Developer cloud site:
+Deploy to your free Atlassian Developer cloud site and seed 3 realistic demo issues in 5 seconds:
 
 ```bash
 npx forge login
 npx forge register
 npx forge deploy
 npx forge install
+node scripts/seed-jira-demo.mjs --site your-site.atlassian.net --project MFG
 ```
