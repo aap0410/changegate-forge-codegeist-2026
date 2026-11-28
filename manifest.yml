@@ -28,6 +28,21 @@ modules:
       events:
         - avi:jira:updated:issue
 
+  jira:workflowValidator:
+    - key: changegate-release-validator
+      name: ChangeGate Release Gate Validator
+      description: Blocks Jira workflow transitions when ECO, CAPA, Segregation of Duties, or SHA-256 evidence seal checks fail.
+      function: workflowValidatorFn
+
+  macro:
+    - key: changegate-confluence-certificate
+      resource: confluence-macro-ui
+      resolver:
+        function: resolver-fn
+      render: native
+      title: ChangeGate Audit Certificate
+      description: Embeds live Jira ECO/CAPA audit readiness and SHA-256 evidence seal verification inside a Confluence SOP page.
+
   rovo:agent:
     - key: changegate-auditor
       name: ChangeGate Compliance Auditor
@@ -162,6 +177,8 @@ modules:
       handler: index.resolverHandler
     - key: driftWatchdogFn
       handler: index.driftWatchdogHandler
+    - key: workflowValidatorFn
+      handler: index.workflowValidatorHandler
     - key: evaluateIssueGateFn
       handler: index.evaluateIssueGateHandler
     - key: checkSegregationFn
@@ -182,6 +199,8 @@ resources:
     path: src/frontend/issue-panel.jsx
   - key: project-page-ui
     path: src/frontend/project-page.jsx
+  - key: confluence-macro-ui
+    path: src/frontend/confluence-macro.jsx
 
 permissions:
   scopes:

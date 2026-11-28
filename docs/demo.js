@@ -163,8 +163,33 @@ async function render() {
   }
 
   document.getElementById("dossier-box").textContent = renderDossier(evalRes, sealCheck);
+  const confEl = document.getElementById("confluence-badge");
+  if (confEl) {
+    const blockedByDrift = sealCheck.hasSeal && !sealCheck.verified;
+    confEl.className = `alert-banner ${evalRes.readyForRelease && !blockedByDrift ? "alert-pass" : "alert-fail"}`;
+    confEl.textContent = `Confluence Macro (${evalRes.issueKey}): ${evalRes.complianceStatus} | Score ${evalRes.score}/100 | Seal: ${sealCheck.status}`;
+  }
   return { evalRes, sealCheck };
 }
+
+document.getElementById("btn-transition-test").addEventListener("click", async () => {
+  const { evalRes, sealCheck } = await render();
+  const box = document.getElementById("transition-result");
+  box.style.display = "block";
+  if (sealCheck.hasSeal && !sealCheck.verified) {
+    box.className = "alert-banner alert-fail";
+    box.textContent = `WORKFLOW VALIDATOR BLOCKED (${evalRes.issueKey}): EVIDENCE_DRIFT_DETECTED on [${sealCheck.changedFields.join(", ")}]. Re-audit required before release transition.`;
+    return;
+  }
+  if (!evalRes.readyForRelease) {
+    const missing = evalRes.gates.filter((g) => !g.passed).map((g) => g.id).join(", ");
+    box.className = "alert-banner alert-fail";
+    box.textContent = `WORKFLOW VALIDATOR BLOCKED (${evalRes.issueKey}, score ${evalRes.score}/100): missing gates [${missing}].`;
+    return;
+  }
+  box.className = "alert-banner alert-pass";
+  box.textContent = `WORKFLOW VALIDATOR ALLOWED (${evalRes.issueKey}): All ${evalRes.gates.length} compliance gates passed and evidence seal intact.`;
+});
 
 document.getElementById("preset-pass").addEventListener("click", () => {
   document.getElementById("issue-key").value = "ECO-104";

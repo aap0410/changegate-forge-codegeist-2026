@@ -83,7 +83,10 @@
           <button type="button" id="btn-seal" class="btn-primary">Seal Audit Evidence (SHA-256)</button>
           <button type="button" id="btn-verify" class="btn-accent">Verify Integrity</button>
           <button type="button" id="btn-tamper" class="btn-danger">Simulate Post-Approval Tamper</button>
+          <button type="button" id="btn-transition-test" class="btn-secondary">Simulate Transition to Released</button>
         </div>
+
+        <div id="transition-result" class="alert-banner alert-pass" style="display: none; margin-top: 12px;"></div>
       </article>
 
       <article class="card">
@@ -100,7 +103,8 @@
           <div id="seal-status" class="mono" style="margin-top: 4px; color: #0f766e;">UNSEALED</div>
         </div>
 
-        <h3 style="margin-top: 18px;">Exported Audit Compliance Certificate</h3>
+        <h3 style="margin-top: 18px;">Confluence Macro & Audit Compliance Certificate</h3>
+        <div id="confluence-badge" class="alert-banner alert-pass" style="margin-bottom: 10px;"></div>
         <div id="dossier-box" class="code-panel"></div>
       </article>
 

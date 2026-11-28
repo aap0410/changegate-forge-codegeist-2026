@@ -231,6 +231,42 @@ resolver.define("setProjectPolicyProfile", async ({ context, payload }) => {
   return runSetComplianceProfile(projectKey, payload && payload.profileId);
 });
 
+async function workflowValidatorHandler(event, deps = {}) {
+  const issueKey = event && event.issue && event.issue.key;
+  if (!issueKey) {
+    return {
+      result: false,
+      errorMessage: "Blocked by ChangeGate: missing issue key on workflow transition.",
+    };
+  }
+  const evaluation = await runEvaluateIssueGate(issueKey, deps);
+  if (evaluation.sealStatus && evaluation.sealStatus.hasSeal && !evaluation.sealStatus.verified) {
+    const changed = (evaluation.sealStatus.changedFields || []).join(", ") || "unknown";
+    return {
+      result: false,
+      errorMessage: `Blocked by ChangeGate (${evaluation.issueKey}): EVIDENCE_DRIFT_DETECTED on [${changed}]. Re-audit and re-seal before releasing.`,
+    };
+  }
+  if (!evaluation.readyForRelease) {
+    const missingIds = evaluation.missing.map((m) => m.id).join(", ");
+    return {
+      result: false,
+      errorMessage: `Blocked by ChangeGate (${evaluation.issueKey}, score ${evaluation.score}/100): missing gates [${missingIds}].`,
+    };
+  }
+  return { result: true };
+}
+
+resolver.define("getConfluenceMacroCertificate", async ({ payload }) => {
+  const issueKey = payload && payload.issueKey;
+  if (!issueKey) throw new Error("Provide a Jira issue key (for example ECO-104).");
+  const evaluation = await runEvaluateIssueGate(issueKey);
+  return {
+    ...evaluation,
+    markdown: buildAuditDossierMarkdown(evaluation, evaluation.sealStatus),
+  };
+});
+
 // Rovo Agent, MCP Action Handlers & Event Trigger
 const evaluateIssueGateHandler = async (payload) => runEvaluateIssueGate(payload.issueKey);
 const checkSegregationHandler = async (payload) => runCheckSegregation(payload.issueKey);
@@ -243,6 +279,7 @@ const exportAuditDossierHandler = async (payload) => runExportAuditDossier(paylo
 module.exports = {
   resolverHandler: resolver.getDefinitions(),
   driftWatchdogHandler: issueUpdatedTriggerHandler,
+  workflowValidatorHandler,
   evaluateIssueGateHandler,
   checkSegregationHandler,
   listProjectGapsHandler,

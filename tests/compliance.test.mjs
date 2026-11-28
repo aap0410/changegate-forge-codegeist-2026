@@ -35,6 +35,7 @@ const {
   runSetComplianceProfile,
   runExportAuditDossier,
   issueUpdatedTriggerHandler,
+  workflowValidatorHandler,
 } = require("../src/index.js");
 
 function makeSampleIssue(overrides = {}) {
@@ -273,6 +274,35 @@ test("portfolio summary and dossier builder generate deterministic outputs", () 
   assert.ok(md.includes("UNSEALED"));
 });
 
+test("workflowValidatorHandler allows compliant issues and blocks gaps or post-seal drift", async () => {
+  const store = createMemoryStore();
+  const ready = makeSampleIssue({ key: "REL-101" });
+  const incomplete = makeSampleIssue({
+    key: "REL-102",
+    fields: {
+      description: "Incomplete change missing verification",
+      attachment: [],
+      approvers: [],
+      comment: { comments: [] },
+    },
+  });
+  const map = { "REL-101": ready, "REL-102": incomplete };
+  const mockApi = makeMockApi(map);
+
+  const allowRes = await workflowValidatorHandler({ issue: { key: "REL-101" } }, { api: mockApi, store });
+  assert.equal(allowRes.result, true);
+
+  const blockGap = await workflowValidatorHandler({ issue: { key: "REL-102" } }, { api: mockApi, store });
+  assert.equal(blockGap.result, false);
+  assert.ok(blockGap.errorMessage.includes("Blocked by ChangeGate (REL-102"));
+
+  await runSealEvidence("REL-101", { api: mockApi, store });
+  map["REL-101"] = makeSampleIssue({ key: "REL-101", fields: { summary: "Edited after seal!" } });
+  const blockDrift = await workflowValidatorHandler({ issue: { key: "REL-101" } }, { api: mockApi, store });
+  assert.equal(blockDrift.result, false);
+  assert.ok(blockDrift.errorMessage.includes("EVIDENCE_DRIFT_DETECTED"));
+});
+
 test("manifest.yml, docs site HTML, and all Markdown files satisfy Codegeist requirements and zero-dash rule", () => {
   const manifest = fs.readFileSync(path.join(ROOT, "manifest.yml"), "utf8");
   assert.ok(Buffer.byteLength(manifest, "utf8") < 200 * 1024);
@@ -280,6 +310,8 @@ test("manifest.yml, docs site HTML, and all Markdown files satisfy Codegeist req
   assert.ok(manifest.includes("rovo:agent:"));
   assert.ok(manifest.includes("trigger:"));
   assert.ok(manifest.includes("avi:jira:updated:issue"));
+  assert.ok(manifest.includes("jira:workflowValidator:"));
+  assert.ok(manifest.includes("macro:"));
   assert.ok(manifest.includes("jira:issuePanel:"));
   assert.ok(manifest.includes("jira:projectPage:"));
   assert.ok(manifest.includes("set-compliance-profile"));

@@ -20,11 +20,12 @@ ChangeGate blocks incomplete ECOs and self-approved production changes inside Ji
 ## What It Does
 1. **6 Deterministic Audit Gates + 4 Industry Profiles**: Inspects Root Cause Analysis, Risk/Rollback Assessment, linked Confluence SOPs, test/QA attachments, Segregation of Duties (`reporter !== approver`), and multi-reviewer requirements tuned per industry standard (`ISO_9001`, `AS9100_AEROSPACE`, `IATF_16949_AUTO`, `SOC2_TYPE_II`).
 2. **Real-Time Drift Watchdog (`trigger: avi:jira:updated:issue`)**: Automatically recomputes SHA-256 canonical digests on issue updates and records `EVIDENCE_DRIFT_DETECTED` alerts if summary, status, approvers, or attachments change after sealing.
-3. **One-Click Audit Dossier Export**: Generates formatted Markdown compliance certificates containing gate status, independent reviewer IDs, and SHA-256 hashes.
-4. **Rovo Agent & Atlassian MCP Server (`rovo:mcp` + `SKILL.md`)**: Exposes `7` typed tools directly to Rovo Chat and external AI agents via `changegate-mcp`.
+3. **Jira Workflow Transition Validator & Confluence SOP Macro**: Hard-blocks Jira transitions to Released whenever gates fail or sealed digests drift, and embeds live audit certificates directly inside Confluence SOP pages.
+4. **One-Click Audit Dossier Export**: Generates formatted Markdown compliance certificates containing gate status, independent reviewer IDs, and SHA-256 hashes.
+5. **Rovo Agent & Atlassian MCP Server (`rovo:mcp` + `SKILL.md`)**: Exposes `7` typed tools directly to Rovo Chat and external AI agents via `changegate-mcp`.
 
 ## How We Built It
-Built natively on Atlassian Forge Node.js 22 (`@forge/react` UI Kit native panels, `@forge/resolver`, `@forge/api`, Jira issue triggers, `rovo:agent`, `rovo:mcp`) with zero third-party network egress (`permissions.scopes` strictly scoped to Jira, Confluence summaries, and Forge Storage), accompanied by a live WebCrypto interactive sandbox on GitHub Pages.
+Built natively on Atlassian Forge Node.js 22 (`@forge/react` UI Kit native panels, Confluence `macro`, `jira:workflowValidator`, `@forge/resolver`, `@forge/api`, Jira issue triggers, `rovo:agent`, `rovo:mcp`) with zero third-party network egress (`permissions.scopes` strictly scoped to Jira, Confluence summaries, and Forge Storage), accompanied by a live WebCrypto interactive sandbox on GitHub Pages.
 
 ## Built With
 * Atlassian Forge
