@@ -1,6 +1,6 @@
 /**
  * Tamper-Evident SHA-256 Audit Evidence Vault
- * Seals approved Jira issue state into Forge App Storage and detects post-approval drift.
+ * Seals approved Jira issue state into Forge App Storage and logs drift alerts.
  */
 
 const crypto = require("node:crypto");
@@ -23,6 +23,7 @@ function buildSealPayload(issue, evaluation) {
     summary: evaluation.summary,
     status: evaluation.status,
     priority: evaluation.priority,
+    policyProfileId: evaluation.policyProfile ? evaluation.policyProfile.id : "ISO_9001",
     score: evaluation.score,
     readyForRelease: evaluation.readyForRelease,
     reporterId: evaluation.segregationOfDuties.reporterId,
@@ -38,6 +39,15 @@ function computeCanonicalDigest(payload) {
 
 function sealKey(issueKey) {
   return `changegate:seal:${String(issueKey || "").toUpperCase()}`;
+}
+
+function driftAlertsKey(projectKey) {
+  return `changegate:drift:${String(projectKey || "DEFAULT").toUpperCase()}`;
+}
+
+function projectPrefixFromIssueKey(issueKey) {
+  const parts = String(issueKey || "").split("-");
+  return parts.length > 1 ? parts[0].toUpperCase() : "DEFAULT";
 }
 
 async function createEvidenceSeal(issue, evaluation, store) {
@@ -99,6 +109,33 @@ async function verifyEvidenceSeal(issue, evaluation, store) {
   };
 }
 
+async function recordDriftAlert(issueKey, driftResult, store) {
+  if (!store || typeof store.get !== "function" || typeof store.set !== "function") {
+    return null;
+  }
+  const projectKey = projectPrefixFromIssueKey(issueKey);
+  const key = driftAlertsKey(projectKey);
+  const existing = (await store.get(key)) || [];
+  const filtered = existing.filter((item) => item.issueKey !== issueKey);
+  const entry = {
+    issueKey,
+    sealId: driftResult.sealId,
+    changedFields: driftResult.changedFields || [],
+    currentHash: driftResult.currentHash,
+    detectedAt: new Date().toISOString(),
+  };
+  const updated = [entry, ...filtered].slice(0, 25);
+  await store.set(key, updated);
+  return entry;
+}
+
+async function getDriftAlerts(projectKey, store) {
+  if (!store || typeof store.get !== "function") {
+    return [];
+  }
+  return (await store.get(driftAlertsKey(projectKey))) || [];
+}
+
 function createMemoryStore() {
   const map = new Map();
   return {
@@ -117,5 +154,7 @@ module.exports = {
   computeCanonicalDigest,
   createEvidenceSeal,
   verifyEvidenceSeal,
+  recordDriftAlert,
+  getDriftAlerts,
   createMemoryStore,
 };

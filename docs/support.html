@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Support, Documentation & Pricing | ChangeGate Compliance Vault</title>
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="./index.html">
+      <img src="./assets/changegate-icon.svg" alt="ChangeGate Shield Icon" />
+      <div>
+        <strong>ChangeGate Compliance Vault</strong>
+        <div style="font-size: 0.8rem; color: #94a3b8;">Support, SLA & Marketplace Pricing</div>
+      </div>
+    </a>
+    <nav class="nav-links">
+      <a href="./index.html">Overview</a>
+      <a href="./demo.html" class="cta">Launch Live Sandbox</a>
+      <a href="./privacy.html">Privacy & Security</a>
+    </nav>
+  </header>
+
+  <main class="container">
+    <section class="grid-2">
+      <article class="card">
+        <h1>Marketplace Pricing & Licensing</h1>
+        <ul>
+          <li><strong>Starter Teams (Up to 10 Jira Users)</strong>: Free (`$0/month`), includes all 6 audit gates, SHA-256 sealing, and Rovo MCP tools.</li>
+          <li><strong>Standard Regulated Teams (11+ Users)</strong>: `$3.00` per user/month with unlimited ECO/CAPA audits, real-time drift triggers, AS9100/IATF/SOC 2 policy profiles, and priority SLA support.</li>
+        </ul>
+      </article>
+
+      <article class="card">
+        <h1>Support Channels & SLA</h1>
+        <ul>
+          <li><strong>Issue Tracker</strong>: <a href="https://github.com/aap0410/changegate-forge-codegeist-2026/issues" target="_blank" rel="noopener">github.com/aap0410/changegate-forge-codegeist-2026/issues</a></li>
+          <li><strong>Direct Support Email</strong>: <code>aap0410@gmail.com</code></li>
+          <li><strong>Target Response SLA</strong>: 1 business day for Severity 1 release blockers; 2 business days for configuration and MCP schema questions (Monday through Friday, 8:00 AM to 5:00 PM US Central).</li>
+        </ul>
+      </article>
+    </section>
+
+    <article class="card" style="margin-top: 20px;">
+      <h2>Quick Installation on Any Jira Cloud Site</h2>
+      <div class="code-panel">git clone https://github.com/aap0410/changegate-forge-codegeist-2026.git
+cd changegate-forge-codegeist-2026
+npm install
+npx forge login
+npx forge register
+npx forge deploy
+npx forge install</div>
+    </article>
+  </main>
+</body>
+</html>

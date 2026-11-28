@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 import ForgeReconciler, {
   Badge,
   Button,
+  CodeBlock,
   Heading,
   Inline,
   SectionMessage,
@@ -14,6 +15,7 @@ import { invoke } from "@forge/bridge";
 const IssuePanelApp = () => {
   const [data, setData] = useState(null);
   const [message, setMessage] = useState(null);
+  const [dossier, setDossier] = useState(null);
   const [busy, setBusy] = useState(false);
 
   const loadCompliance = async () => {
@@ -64,6 +66,18 @@ const IssuePanelApp = () => {
     }
   };
 
+  const handleExport = async () => {
+    setBusy(true);
+    try {
+      const res = await invoke("exportIssueDossier");
+      setDossier(res.markdown);
+    } catch (err) {
+      setMessage({ appearance: "error", text: err.message });
+    } finally {
+      setBusy(false);
+    }
+  };
+
   if (!data) {
     return <Text>Evaluating ChangeGate compliance gates...</Text>;
   }
@@ -76,6 +90,16 @@ const IssuePanelApp = () => {
           {data.complianceStatus}
         </Badge>
       </Inline>
+
+      <Text>
+        <Strong>Policy:</Strong> {data.policyProfile ? data.policyProfile.name : "ISO 9001"}
+      </Text>
+
+      {data.sealStatus && data.sealStatus.hasSeal && !data.sealStatus.verified && (
+        <SectionMessage appearance="warning">
+          <Text>{data.sealStatus.reason}</Text>
+        </SectionMessage>
+      )}
 
       {message && (
         <SectionMessage appearance={message.appearance}>
@@ -106,10 +130,15 @@ const IssuePanelApp = () => {
         <Button appearance="default" isDisabled={busy} onClick={handleVerify}>
           Verify Integrity
         </Button>
+        <Button appearance="default" isDisabled={busy} onClick={handleExport}>
+          Export Audit Dossier
+        </Button>
         <Button appearance="subtle" isDisabled={busy} onClick={loadCompliance}>
           Refresh
         </Button>
       </Inline>
+
+      {dossier && <CodeBlock language="markdown" text={dossier} />}
     </Stack>
   );
 };

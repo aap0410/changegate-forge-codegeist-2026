@@ -22,25 +22,33 @@ modules:
       render: native
       title: ChangeGate Compliance Center
 
+  trigger:
+    - key: changegate-drift-watchdog
+      function: driftWatchdogFn
+      events:
+        - avi:jira:updated:issue
+
   rovo:agent:
     - key: changegate-auditor
       name: ChangeGate Compliance Auditor
       description: Evaluates Jira ECO, CAPA, and production change requests against segregation of duties, root cause, risk assessment, and verification evidence gates.
       prompt: |
-        You are the ChangeGate Compliance Auditor for engineering, manufacturing, aerospace quality, and SOC 2 change control teams inside Jira and Confluence.
+        You are the ChangeGate Compliance Auditor for engineering, manufacturing, aerospace quality, automotive IATF, and SOC 2 change control teams inside Jira and Confluence.
         Always call the ChangeGate tools before stating whether an issue passes compliance gates.
-        Report exact missing evidence, Segregation of Duties violations (reporter matching approver), dual-reviewer gaps on High or Critical changes, and cryptographic SHA-256 seal verification results.
+        Report exact missing evidence, Segregation of Duties violations (reporter matching approver), multi-reviewer gaps, active industry policy profile citations, and cryptographic SHA-256 seal verification results.
         Never fabricate issue keys, reviewers, or hashes. Keep answers concise, structured, and audit ready.
       conversationStarters:
         - Audit this Jira issue for ECO and SOC 2 compliance readiness
         - Check Segregation of Duties across open project change requests
-        - Seal tamper-evident audit evidence for the current issue
+        - Export an audit compliance certificate for this issue
       actions:
         - evaluate-issue-gate
         - check-segregation-of-duties
         - list-project-audit-gaps
         - seal-evidence-snapshot
         - verify-evidence-seal
+        - set-compliance-profile
+        - export-audit-dossier
 
   rovo:mcp:
     - key: changegate-mcp
@@ -51,6 +59,8 @@ modules:
         - list-project-audit-gaps
         - seal-evidence-snapshot
         - verify-evidence-seal
+        - set-compliance-profile
+        - export-audit-dossier
 
   action:
     - key: evaluate-issue-gate
@@ -80,7 +90,7 @@ modules:
     - key: list-project-audit-gaps
       function: listProjectGapsFn
       name: List Project Audit Gaps
-      description: Scans open issues in a Jira project and ranks the highest-risk compliance gaps and blocked releases.
+      description: Scans open issues in a Jira project and ranks the highest-risk compliance gaps, active drift alerts, and blocked releases.
       actionVerb: GET
       inputs:
         projectKey:
@@ -118,9 +128,40 @@ modules:
           description: Jira issue key whose stored evidence seal should be verified.
           required: true
 
+    - key: set-compliance-profile
+      function: setProfileFn
+      name: Set Compliance Profile
+      description: Configures the active industry standard (ISO_9001, AS9100_AEROSPACE, IATF_16949_AUTO, or SOC2_TYPE_II) for a Jira project.
+      actionVerb: UPDATE
+      inputs:
+        projectKey:
+          title: Project Key
+          type: string
+          description: Jira project key such as MFG or FIN.
+          required: true
+        profileId:
+          title: Policy Profile ID
+          type: string
+          description: Industry profile key (ISO_9001, AS9100_AEROSPACE, IATF_16949_AUTO, SOC2_TYPE_II).
+          required: true
+
+    - key: export-audit-dossier
+      function: exportDossierFn
+      name: Export Audit Compliance Dossier
+      description: Generates a formatted Markdown audit certificate containing gate results, independent approvers, and SHA-256 evidence seal status.
+      actionVerb: GET
+      inputs:
+        issueKey:
+          title: Issue Key
+          type: string
+          description: Jira issue key to export as an audit certificate.
+          required: true
+
   function:
     - key: resolver-fn
       handler: index.resolverHandler
+    - key: driftWatchdogFn
+      handler: index.driftWatchdogHandler
     - key: evaluateIssueGateFn
       handler: index.evaluateIssueGateHandler
     - key: checkSegregationFn
@@ -131,6 +172,10 @@ modules:
       handler: index.sealEvidenceHandler
     - key: verifySealFn
       handler: index.verifySealHandler
+    - key: setProfileFn
+      handler: index.setComplianceProfileHandler
+    - key: exportDossierFn
+      handler: index.exportAuditDossierHandler
 
 resources:
   - key: issue-panel-ui

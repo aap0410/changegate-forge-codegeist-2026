@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Live Interactive Sandbox | ChangeGate Compliance Vault</title>
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="./index.html">
+      <img src="./assets/changegate-icon.svg" alt="ChangeGate Shield Icon" />
+      <div>
+        <strong>ChangeGate Interactive Sandbox</strong>
+        <div style="font-size: 0.8rem; color: #94a3b8;">Live 6-Gate Evaluator, SHA-256 Drift Watchdog & Rovo MCP Simulator</div>
+      </div>
+    </a>
+    <nav class="nav-links">
+      <a href="./index.html">Overview</a>
+      <a href="./support.html">Support & Pricing</a>
+      <a href="./privacy.html">Privacy Policy</a>
+    </nav>
+  </header>
+
+  <main class="container">
+    <div id="drift-banner" class="alert-banner alert-pass" style="display: none;"></div>
+
+    <section class="grid-2">
+      <article class="card">
+        <h2>1. Jira ECO / Change Request Simulator</h2>
+        <div class="btn-row" style="margin-bottom: 12px;">
+          <button type="button" id="preset-pass" class="btn-primary">Load Audit-Ready ECO</button>
+          <button type="button" id="preset-sod" class="btn-danger">Simulate Self-Approval SoD</button>
+          <button type="button" id="preset-gap" class="btn-secondary">Simulate Missing Evidence</button>
+        </div>
+
+        <label>
+          <span>Industry Policy Standard</span>
+          <select id="policy-select">
+            <option value="ISO_9001">ISO 9001 Quality Management (Clause 8.5.6)</option>
+            <option value="AS9100_AEROSPACE">AS9100D Aerospace & Defense (Dual Review on Medium+)</option>
+            <option value="IATF_16949_AUTO">IATF 16949 Automotive ECO (Dual Review on Medium+)</option>
+            <option value="SOC2_TYPE_II">SOC 2 Type II Change Control (CC8.1)</option>
+          </select>
+        </label>
+
+        <label>
+          <span>Issue Key</span>
+          <input type="text" id="issue-key" value="ECO-104" />
+        </label>
+
+        <label>
+          <span>Summary</span>
+          <input type="text" id="issue-summary" value="Upgrade aerospace telemetry firmware packet validator" />
+        </label>
+
+        <label>
+          <span>Priority</span>
+          <select id="issue-priority">
+            <option value="High">High</option>
+            <option value="Critical">Critical</option>
+            <option value="Medium">Medium</option>
+            <option value="Low">Low</option>
+          </select>
+        </label>
+
+        <label>
+          <span>Reporter Account</span>
+          <input type="text" id="issue-reporter" value="acct-eng-lead" />
+        </label>
+
+        <label>
+          <span>Approvers (Comma-Separated Account IDs)</span>
+          <input type="text" id="issue-approvers" value="acct-qa-reviewer, acct-security-officer" />
+        </label>
+
+        <label>
+          <span>Description & Verification Notes</span>
+          <textarea id="issue-desc" rows="4">Root cause: buffer boundary check failed under burst load. Risk and rollback plan: instant blue/green toggle. Linked SOP-402 on Confluence. Verification passed QA lot report 19.</textarea>
+        </label>
+
+        <div class="btn-row">
+          <button type="button" id="btn-seal" class="btn-primary">Seal Audit Evidence (SHA-256)</button>
+          <button type="button" id="btn-verify" class="btn-accent">Verify Integrity</button>
+          <button type="button" id="btn-tamper" class="btn-danger">Simulate Post-Approval Tamper</button>
+        </div>
+      </article>
+
+      <article class="card">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
+          <h2 style="margin: 0;">2. ChangeGate Issue Panel Output</h2>
+          <span id="score-badge" class="pill pill-pass">100/100 AUDIT_READY</span>
+        </div>
+        <p id="policy-citation" class="mono" style="margin-top: 0; color: #475569;"></p>
+
+        <div id="gates-list"></div>
+
+        <div style="margin-top: 14px;">
+          <strong>Cryptographic Evidence Seal:</strong>
+          <div id="seal-status" class="mono" style="margin-top: 4px; color: #0f766e;">UNSEALED</div>
+        </div>
+
+        <h3 style="margin-top: 18px;">Exported Audit Compliance Certificate</h3>
+        <div id="dossier-box" class="code-panel"></div>
+      </article>
+
+      <article class="card card-full">
+        <h2>3. Live Atlassian MCP (`changegate-mcp`) Tool Console</h2>
+        <p>Select any of the 7 exposed <code>rovo:mcp</code> actions defined in <code>manifest.yml</code> and execute against the current workspace state.</p>
+        <div class="btn-row" style="margin-bottom: 12px;">
+          <button type="button" class="btn-secondary mcp-btn" data-tool="evaluate-issue-gate">evaluate-issue-gate</button>
+          <button type="button" class="btn-secondary mcp-btn" data-tool="check-segregation-of-duties">check-segregation-of-duties</button>
+          <button type="button" class="btn-secondary mcp-btn" data-tool="seal-evidence-snapshot">seal-evidence-snapshot</button>
+          <button type="button" class="btn-secondary mcp-btn" data-tool="verify-evidence-seal">verify-evidence-seal</button>
+          <button type="button" class="btn-secondary mcp-btn" data-tool="export-audit-dossier">export-audit-dossier</button>
+        </div>
+        <div id="mcp-output" class="code-panel">Click any changegate-mcp tool above to inspect JSON response payload...</div>
+      </article>
+    </section>
+  </main>
+
+  <script type="module" src="./demo.js"></script>
+</body>
+</html>

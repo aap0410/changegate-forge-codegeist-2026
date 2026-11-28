@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ChangeGate Compliance Vault | Atlassian Forge & MCP Audit Gate</title>
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="./index.html">
+      <img src="./assets/changegate-icon.svg" alt="ChangeGate Shield Icon" />
+      <div>
+        <strong>ChangeGate Compliance Vault</strong>
+        <div style="font-size: 0.8rem; color: #94a3b8;">Zero-Egress Atlassian Forge App + Rovo MCP Server</div>
+      </div>
+    </a>
+    <nav class="nav-links">
+      <a href="./demo.html" class="cta">Launch Live Sandbox</a>
+      <a href="./support.html">Support & Pricing</a>
+      <a href="./privacy.html">Privacy & Security</a>
+      <a href="https://github.com/aap0410/changegate-forge-codegeist-2026" target="_blank" rel="noopener">GitHub</a>
+    </nav>
+  </header>
+
+  <main class="container">
+    <section class="hero">
+      <span class="pill pill-info">Runs on Atlassian Eligible | Zero External Egress</span>
+      <h1>Audit-Ready Jira ECOs, CAPAs, and Production Releases Without Spreadsheets</h1>
+      <p>ChangeGate evaluates every Jira change request across 6 deterministic compliance gates, enforces Segregation of Duties, seals canonical SHA-256 evidence inside Forge Storage, catches post-approval tampering in real time, and exposes all 7 tools over Atlassian Rovo Agent and Rovo MCP.</p>
+      <div class="btn-row">
+        <a class="btn btn-primary" href="./demo.html">Open Interactive Sandbox</a>
+        <a class="btn btn-secondary" href="https://github.com/aap0410/changegate-forge-codegeist-2026" target="_blank" rel="noopener">View Source & manifest.yml</a>
+      </div>
+    </section>
+
+    <section class="grid-3">
+      <article class="card">
+        <h3>4 Industry Policy Profiles</h3>
+        <p>Switch Jira project policy standards with one click between <strong>ISO 9001</strong>, <strong>AS9100D Aerospace</strong>, <strong>IATF 16949 Automotive</strong>, and <strong>SOC 2 Type II</strong>.</p>
+      </article>
+      <article class="card">
+        <h3>SHA-256 Drift Watchdog</h3>
+        <p>Every sealed ECO computes a canonical SHA-256 digest stored natively in Forge Storage. Real-time Jira update triggers detect silent scope edits immediately.</p>
+      </article>
+      <article class="card">
+        <h3>Rovo Agent & 7 MCP Tools</h3>
+        <p>Built on <code>rovo:agent</code> and <code>rovo:mcp</code> alongside a companion <code>SKILL.md</code> so Jira teams and external AI coding agents share one audit contract.</p>
+      </article>
+    </section>
+
+    <section class="grid-2" style="margin-top: 20px;">
+      <article class="card">
+        <h2>6 Deterministic Compliance Gates</h2>
+        <ul>
+          <li><strong>Root Cause or Rationale</strong>: Requires documented root cause or formal engineering rationale.</li>
+          <li><strong>Risk & Rollback Plan</strong>: Verifies FMEA, blast radius, or rollback procedure.</li>
+          <li><strong>Confluence SOP Link</strong>: Confirms active Confluence runbook, spec, or policy ID.</li>
+          <li><strong>Verification Evidence</strong>: Checks QA lot attachments or explicit verification pass logs.</li>
+          <li><strong>Segregation of Duties</strong>: Blocks self-approved changes where reporter matches approver.</li>
+          <li><strong>Multi-Reviewer Gate</strong>: Enforces 2 distinct independent reviewers for high/critical tiers.</li>
+        </ul>
+      </article>
+
+      <article class="card">
+        <h2>Enterprise Trust Boundary</h2>
+        <ul>
+          <li><strong>Zero External Egress</strong>: No third-party servers, webhooks, or unvetted data transfers.</li>
+          <li><strong>Scoped Permissions Only</strong>: Strictly <code>read:jira-work</code>, <code>write:jira-work</code>, <code>read:confluence-content.summary</code>, and <code>storage:app</code>.</li>
+          <li><strong>One-Click Audit Dossier</strong>: Export formatted Markdown compliance certificates containing approver account IDs and SHA-256 hashes.</li>
+        </ul>
+      </article>
+    </section>
+
+    <footer class="footer">
+      <div>ChangeGate Compliance Vault | Built on Atlassian Forge (nodejs22.x)</div>
+      <div>
+        <a href="./privacy.html">Privacy Policy</a> |
+        <a href="./support.html">Support & SLA</a> |
+        <a href="./demo.html">Live Sandbox</a>
+      </div>
+    </footer>
+  </main>
+</body>
+</html>

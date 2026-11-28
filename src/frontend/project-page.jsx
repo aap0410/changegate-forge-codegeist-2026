@@ -33,6 +33,17 @@ const ProjectPageApp = () => {
     refresh();
   }, []);
 
+  const switchPolicy = async (profileId) => {
+    setLoading(true);
+    try {
+      await invoke("setProjectPolicyProfile", { profileId });
+      await refresh();
+    } catch (err) {
+      setError(err.message);
+      setLoading(false);
+    }
+  };
+
   if (error) {
     return (
       <SectionMessage appearance="error">
@@ -54,6 +65,24 @@ const ProjectPageApp = () => {
         </Button>
       </Inline>
 
+      <Text>
+        <Strong>Active Industry Profile:</Strong>{" "}
+        {overview.activePolicy ? `${overview.activePolicy.name} (${overview.activePolicy.citation})` : "ISO 9001"}
+      </Text>
+
+      <Inline space="space.100">
+        {(overview.availablePolicies || []).map((prof) => (
+          <Button
+            key={prof.id}
+            appearance={overview.activePolicy && overview.activePolicy.id === prof.id ? "primary" : "default"}
+            isDisabled={loading}
+            onClick={() => switchPolicy(prof.id)}
+          >
+            {prof.name}
+          </Button>
+        ))}
+      </Inline>
+
       <Inline space="space.200">
         <Text><Strong>Scanned Issues:</Strong> {overview.totalIssues}</Text>
         <Text><Strong>Average Readiness:</Strong> {overview.averageScore}/100</Text>
@@ -63,6 +92,14 @@ const ProjectPageApp = () => {
           SoD Violations: {overview.sodViolations}
         </Badge>
       </Inline>
+
+      {(overview.driftAlerts || []).length > 0 && (
+        <SectionMessage appearance="warning">
+          <Text>
+            Active post-seal drift alerts detected on {overview.driftAlerts.map((a) => a.issueKey).join(", ")}.
+          </Text>
+        </SectionMessage>
+      )}
 
       <Heading size="small">Top Systemic Audit Gaps</Heading>
       {overview.topGaps.length === 0 ? (

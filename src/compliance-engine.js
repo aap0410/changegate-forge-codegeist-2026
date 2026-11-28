@@ -3,6 +3,8 @@
  * Pure functions usable inside Atlassian Forge runtime and Node.js unit tests.
  */
 
+const { resolveProfile } = require("./policy-profiles");
+
 const HIGH_SEVERITY_NAMES = new Set(["highest", "high", "critical", "blocker", "p0", "p1"]);
 
 function extractPlainText(value) {
@@ -71,7 +73,8 @@ function extractDistinctApprovers(issue) {
   return Array.from(out);
 }
 
-function evaluateSegregationOfDuties(issue) {
+function evaluateSegregationOfDuties(issue, profileOrId = "ISO_9001") {
+  const profile = typeof profileOrId === "object" && profileOrId ? profileOrId : resolveProfile(profileOrId);
   const fields = (issue && issue.fields) || {};
   const reporterId = normalizeAccountId(fields.reporter);
   const assigneeId = normalizeAccountId(fields.assignee);
@@ -79,24 +82,27 @@ function evaluateSegregationOfDuties(issue) {
   const priorityName = String((fields.priority && fields.priority.name) || "Medium").toLowerCase();
   const labels = Array.isArray(fields.labels) ? fields.labels.map((l) => String(l).toLowerCase()) : [];
   const isCritical = HIGH_SEVERITY_NAMES.has(priorityName) || labels.includes("critical") || labels.includes("capa-major") || labels.includes("prod-change");
+  const isMediumOrHigher = isCritical || priorityName === "medium";
 
   const independentApprovers = approvers.filter((id) => id !== reporterId);
   const selfApproved = Boolean(reporterId && approvers.includes(reporterId) && independentApprovers.length === 0);
-  const requiredApprovers = isCritical ? 2 : 1;
+  const requiresDualReview = isCritical || (Boolean(profile.requireDualReviewOnMedium) && isMediumOrHigher);
+  const requiredApprovers = requiresDualReview ? 2 : 1;
   const passed = !selfApproved && independentApprovers.length >= requiredApprovers;
 
   let reason = "Independent review verified.";
   if (selfApproved) {
     reason = "Segregation of Duties violation: reporter cannot be the sole approver.";
   } else if (independentApprovers.length < requiredApprovers) {
-    reason = isCritical
-      ? `Critical/High severity change requires ${requiredApprovers} distinct independent reviewers (found ${independentApprovers.length}).`
+    reason = requiresDualReview
+      ? `${profile.name} requires ${requiredApprovers} distinct independent reviewers (found ${independentApprovers.length}).`
       : "No independent reviewer approval found yet.";
   }
 
   return {
     passed,
     isCritical,
+    requiresDualReview,
     requiredApprovers,
     reporterId,
     assigneeId,
@@ -107,12 +113,13 @@ function evaluateSegregationOfDuties(issue) {
   };
 }
 
-function evaluateCompliance(issue, remoteLinks = []) {
+function evaluateCompliance(issue, remoteLinks = [], profileOrId = "ISO_9001") {
+  const profile = typeof profileOrId === "object" && profileOrId ? profileOrId : resolveProfile(profileOrId);
   const key = (issue && issue.key) || "UNKNOWN";
   const fields = (issue && issue.fields) || {};
   const text = collectEvidenceText(issue);
   const attachments = Array.isArray(fields.attachment) ? fields.attachment : [];
-  const sod = evaluateSegregationOfDuties(issue);
+  const sod = evaluateSegregationOfDuties(issue, profile);
 
   const hasRootCause = /(root cause|rca|5[-\s]?whys|cause analysis|trigger condition)/i.test(text);
   const hasRiskAssessment = /(risk|impact|blast radius|rollback plan|fmea|mitigation)/i.test(text);
@@ -137,14 +144,14 @@ function evaluateCompliance(issue, remoteLinks = []) {
     {
       id: "SOP_LINKED",
       label: "Linked SOP or Confluence Policy",
-      passed: hasSopReference,
+      passed: profile.requireSopLink ? hasSopReference : true,
       weight: 15,
       remediation: "Link a Confluence SOP/runbook or reference an active SOP/Policy ID.",
     },
     {
       id: "VERIFICATION_EVIDENCE",
       label: "Verification & Test Evidence",
-      passed: hasTestEvidence,
+      passed: profile.requireVerificationEvidence ? hasTestEvidence : true,
       weight: 20,
       remediation: "Attach verification evidence or log explicit test/QA pass results.",
     },
@@ -159,10 +166,10 @@ function evaluateCompliance(issue, remoteLinks = []) {
     },
     {
       id: "DUAL_REVIEW_HIGH_RISK",
-      label: "High/Critical Dual Reviewer Gate",
-      passed: sod.isCritical ? sod.independentApprovers.length >= 2 : true,
+      label: "Multi-Reviewer Policy Gate",
+      passed: sod.requiresDualReview ? sod.independentApprovers.length >= 2 : true,
       weight: 10,
-      remediation: "High/Critical changes require 2 distinct independent reviewers.",
+      remediation: `${profile.name} requires 2 distinct independent reviewers for this risk tier.`,
     },
   ];
 
@@ -178,6 +185,11 @@ function evaluateCompliance(issue, remoteLinks = []) {
     summary: fields.summary || "",
     status: (fields.status && fields.status.name) || "Unknown",
     priority: (fields.priority && fields.priority.name) || "Medium",
+    policyProfile: {
+      id: profile.id,
+      name: profile.name,
+      citation: profile.citation,
+    },
     readyForRelease: missing.length === 0,
     complianceStatus: missing.length === 0 ? "AUDIT_READY" : "GATED_INCOMPLETE",
     score,
@@ -226,9 +238,44 @@ function summarizeProjectPortfolio(evaluations) {
   };
 }
 
+function buildAuditDossierMarkdown(evaluation, sealStatus = null) {
+  const profile = evaluation.policyProfile || { id: "ISO_9001", name: "ISO 9001 Quality Management", citation: "ISO 9001:2015 Clause 8.5.6" };
+  const lines = [
+    `# ChangeGate Audit Compliance Certificate: ${evaluation.issueKey}`,
+    "",
+    `* **Summary**: ${evaluation.summary}`,
+    `* **Policy Standard**: ${profile.name} (${profile.citation})`,
+    `* **Release Status**: ${evaluation.complianceStatus} (${evaluation.score}/100)`,
+    `* **Issue Priority / State**: ${evaluation.priority} | ${evaluation.status}`,
+    `* **Reporter Account**: ${evaluation.segregationOfDuties?.reporterId || "unknown"}`,
+    `* **Independent Approvers**: ${(evaluation.segregationOfDuties?.independentApprovers || []).join(", ") || "none"}`,
+    "",
+    "## Gate Verification Matrix",
+    ...evaluation.gates.map((g) => `* [${g.passed ? "PASS" : "MISSING"}] ${g.label} (weight ${g.weight})`),
+    "",
+    "## Cryptographic Evidence Seal",
+  ];
+
+  if (sealStatus && sealStatus.hasSeal) {
+    lines.push(
+      `* **Seal Status**: ${sealStatus.status}`,
+      `* **Seal ID**: ${sealStatus.sealId}`,
+      `* **Sealed At**: ${sealStatus.sealedAt}`,
+      `* **SHA-256 Digest**: ${sealStatus.sealedHash}`,
+      `* **Changed Fields**: ${(sealStatus.changedFields || []).join(", ") || "none"}`,
+    );
+  } else {
+    lines.push("* **Seal Status**: UNSEALED (no snapshot recorded yet)");
+  }
+
+  lines.push("", `*Generated at ${evaluation.checkedAt} with zero external egress.*`);
+  return lines.join("\n");
+}
+
 module.exports = {
   collectEvidenceText,
   evaluateSegregationOfDuties,
   evaluateCompliance,
   summarizeProjectPortfolio,
+  buildAuditDossierMarkdown,
 };

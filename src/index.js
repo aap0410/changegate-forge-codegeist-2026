@@ -1,6 +1,7 @@
 /**
  * Atlassian Forge Backend Entrypoint
- * Exposes UI Kit Resolver functions plus 5 Rovo / MCP Compliance Actions.
+ * Exposes UI Kit Resolver functions, Jira Issue Update Trigger Watchdog,
+ * and 7 Rovo / MCP Compliance Actions.
  */
 
 const api = require("@forge/api");
@@ -9,12 +10,20 @@ const {
   evaluateCompliance,
   evaluateSegregationOfDuties,
   summarizeProjectPortfolio,
+  buildAuditDossierMarkdown,
 } = require("./compliance-engine");
 const {
   createEvidenceSeal,
   verifyEvidenceSeal,
+  recordDriftAlert,
+  getDriftAlerts,
   createMemoryStore,
 } = require("./evidence-vault");
+const {
+  getProjectPolicy,
+  setProjectPolicy,
+  listPolicyProfiles,
+} = require("./policy-profiles");
 
 const ISSUE_FIELDS = [
   "summary",
@@ -29,6 +38,11 @@ const ISSUE_FIELDS = [
   "labels",
   "approvers",
 ].join(",");
+
+function projectPrefixFromIssueKey(issueKey) {
+  const parts = String(issueKey || "").split("-");
+  return parts.length > 1 ? parts[0].toUpperCase() : "DEFAULT";
+}
 
 async function fetchJiraIssueAndLinks(issueKey, clientApi = api) {
   const routeFn = clientApi.route;
@@ -68,23 +82,28 @@ async function runEvaluateIssueGate(issueKey, deps = {}) {
   const clientApi = deps.api || api;
   const store = deps.store || getStorageAdapter(clientApi);
   const { issue, remoteLinks } = await fetchJiraIssueAndLinks(issueKey, clientApi);
-  const evaluation = evaluateCompliance(issue, remoteLinks);
+  const policy = await getProjectPolicy(projectPrefixFromIssueKey(issueKey), store);
+  const evaluation = evaluateCompliance(issue, remoteLinks, policy);
   const sealStatus = await verifyEvidenceSeal(issue, evaluation, store);
   return { ...evaluation, sealStatus };
 }
 
 async function runCheckSegregation(issueKey, deps = {}) {
   const clientApi = deps.api || api;
+  const store = deps.store || getStorageAdapter(clientApi);
   const { issue } = await fetchJiraIssueAndLinks(issueKey, clientApi);
+  const policy = await getProjectPolicy(projectPrefixFromIssueKey(issueKey), store);
   return {
     issueKey: issue.key,
     summary: (issue.fields && issue.fields.summary) || "",
-    ...evaluateSegregationOfDuties(issue),
+    policyProfileId: policy.id,
+    ...evaluateSegregationOfDuties(issue, policy),
   };
 }
 
 async function runListProjectGaps(projectKey, maxResults = 25, deps = {}) {
   const clientApi = deps.api || api;
+  const store = deps.store || getStorageAdapter(clientApi);
   const limit = Math.min(Math.max(Number(maxResults) || 25, 1), 50);
   const routeFn = clientApi.route;
   const jira = clientApi.asApp();
@@ -98,9 +117,14 @@ async function runListProjectGaps(projectKey, maxResults = 25, deps = {}) {
   }
   const data = await res.json();
   const issues = Array.isArray(data.issues) ? data.issues : [];
-  const evaluations = issues.map((iss) => evaluateCompliance(iss, []));
+  const policy = await getProjectPolicy(projectKey, store);
+  const evaluations = issues.map((iss) => evaluateCompliance(iss, [], policy));
+  const driftAlerts = await getDriftAlerts(projectKey, store);
   return {
     projectKey,
+    activePolicy: policy,
+    availablePolicies: listPolicyProfiles(),
+    driftAlerts,
     ...summarizeProjectPortfolio(evaluations),
   };
 }
@@ -109,7 +133,8 @@ async function runSealEvidence(issueKey, deps = {}) {
   const clientApi = deps.api || api;
   const store = deps.store || getStorageAdapter(clientApi);
   const { issue, remoteLinks } = await fetchJiraIssueAndLinks(issueKey, clientApi);
-  const evaluation = evaluateCompliance(issue, remoteLinks);
+  const policy = await getProjectPolicy(projectPrefixFromIssueKey(issueKey), store);
+  const evaluation = evaluateCompliance(issue, remoteLinks, policy);
   const seal = await createEvidenceSeal(issue, evaluation, store);
   return {
     issueKey: evaluation.issueKey,
@@ -123,10 +148,47 @@ async function runVerifySeal(issueKey, deps = {}) {
   const clientApi = deps.api || api;
   const store = deps.store || getStorageAdapter(clientApi);
   const { issue, remoteLinks } = await fetchJiraIssueAndLinks(issueKey, clientApi);
-  const evaluation = evaluateCompliance(issue, remoteLinks);
+  const policy = await getProjectPolicy(projectPrefixFromIssueKey(issueKey), store);
+  const evaluation = evaluateCompliance(issue, remoteLinks, policy);
   return {
     issueKey: evaluation.issueKey,
     ...(await verifyEvidenceSeal(issue, evaluation, store)),
+  };
+}
+
+async function runSetComplianceProfile(projectKey, profileId, deps = {}) {
+  const clientApi = deps.api || api;
+  const store = deps.store || getStorageAdapter(clientApi);
+  return setProjectPolicy(projectKey, profileId, store);
+}
+
+async function runExportAuditDossier(issueKey, deps = {}) {
+  const result = await runEvaluateIssueGate(issueKey, deps);
+  return {
+    issueKey: result.issueKey,
+    complianceStatus: result.complianceStatus,
+    score: result.score,
+    markdown: buildAuditDossierMarkdown(result, result.sealStatus),
+  };
+}
+
+async function issueUpdatedTriggerHandler(event, deps = {}) {
+  const issueKey = event && event.issue && event.issue.key;
+  if (!issueKey) {
+    return { checked: false, reason: "Missing issue key in trigger event." };
+  }
+  const clientApi = deps.api || api;
+  const store = deps.store || getStorageAdapter(clientApi);
+  const verification = await runVerifySeal(issueKey, { api: clientApi, store });
+  if (verification.hasSeal && !verification.verified) {
+    const alert = await recordDriftAlert(issueKey, verification, store);
+    return { checked: true, driftDetected: true, alert };
+  }
+  return {
+    checked: true,
+    driftDetected: false,
+    hasSeal: verification.hasSeal,
+    status: verification.status,
   };
 }
 
@@ -151,29 +213,49 @@ resolver.define("verifyIssueSeal", async ({ context }) => {
   return runVerifySeal(issueKey);
 });
 
+resolver.define("exportIssueDossier", async ({ context }) => {
+  const issueKey = context && context.extension && context.extension.issue && context.extension.issue.key;
+  if (!issueKey) throw new Error("Missing issue key in Forge context.");
+  return runExportAuditDossier(issueKey);
+});
+
 resolver.define("getProjectAuditOverview", async ({ context }) => {
   const projectKey = context && context.extension && context.extension.project && context.extension.project.key;
   if (!projectKey) throw new Error("Missing project key in Forge context.");
   return runListProjectGaps(projectKey, 25);
 });
 
-// Rovo Agent & MCP Action Handlers
+resolver.define("setProjectPolicyProfile", async ({ context, payload }) => {
+  const projectKey = context && context.extension && context.extension.project && context.extension.project.key;
+  if (!projectKey) throw new Error("Missing project key in Forge context.");
+  return runSetComplianceProfile(projectKey, payload && payload.profileId);
+});
+
+// Rovo Agent, MCP Action Handlers & Event Trigger
 const evaluateIssueGateHandler = async (payload) => runEvaluateIssueGate(payload.issueKey);
 const checkSegregationHandler = async (payload) => runCheckSegregation(payload.issueKey);
 const listProjectGapsHandler = async (payload) => runListProjectGaps(payload.projectKey, payload.maxResults);
 const sealEvidenceHandler = async (payload) => runSealEvidence(payload.issueKey);
 const verifySealHandler = async (payload) => runVerifySeal(payload.issueKey);
+const setComplianceProfileHandler = async (payload) => runSetComplianceProfile(payload.projectKey, payload.profileId);
+const exportAuditDossierHandler = async (payload) => runExportAuditDossier(payload.issueKey);
 
 module.exports = {
   resolverHandler: resolver.getDefinitions(),
+  driftWatchdogHandler: issueUpdatedTriggerHandler,
   evaluateIssueGateHandler,
   checkSegregationHandler,
   listProjectGapsHandler,
   sealEvidenceHandler,
   verifySealHandler,
+  setComplianceProfileHandler,
+  exportAuditDossierHandler,
   runEvaluateIssueGate,
   runCheckSegregation,
   runListProjectGaps,
   runSealEvidence,
   runVerifySeal,
+  runSetComplianceProfile,
+  runExportAuditDossier,
+  issueUpdatedTriggerHandler,
 };

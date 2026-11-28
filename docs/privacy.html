@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Privacy Policy & Security | ChangeGate Compliance Vault</title>
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="./index.html">
+      <img src="./assets/changegate-icon.svg" alt="ChangeGate Shield Icon" />
+      <div>
+        <strong>ChangeGate Compliance Vault</strong>
+        <div style="font-size: 0.8rem; color: #94a3b8;">Privacy Policy & Data Handling</div>
+      </div>
+    </a>
+    <nav class="nav-links">
+      <a href="./index.html">Overview</a>
+      <a href="./demo.html" class="cta">Launch Live Sandbox</a>
+      <a href="./support.html">Support & Pricing</a>
+    </nav>
+  </header>
+
+  <main class="container">
+    <article class="card">
+      <h1>Privacy Policy & Data Security Statement</h1>
+      <p>Effective Date: November 28, 2026 | Applies to Atlassian Forge App: <strong>ChangeGate Compliance Vault</strong></p>
+
+      <h2>1. Zero External Data Egress</h2>
+      <p>ChangeGate runs 100% natively on Atlassian Forge serverless compute and Forge App Storage (`storage:app`). The application declares zero <code>external:</code> permissions in <code>manifest.yml</code>. Jira issue summaries, descriptions, comments, attachments, and account IDs never leave Atlassian Cloud infrastructure.</p>
+
+      <h2>2. Data Stored Inside Atlassian Forge Storage</h2>
+      <ul>
+        <li><strong>Project Policy Selection</strong>: Maps a Jira project key to the selected compliance profile (for example <code>ISO_9001</code> or <code>AS9100_AEROSPACE</code>).</li>
+        <li><strong>Canonical SHA-256 Evidence Seals</strong>: Stores issue metadata digests, reviewer account ID lists, and timestamps under <code>changegate:seal:*</code> keys inside tenant-isolated Forge Storage.</li>
+        <li><strong>Tamper Drift Alerts</strong>: Stores post-seal field mismatch logs under <code>changegate:drift:*</code> keys.</li>
+      </ul>
+
+      <h2>3. Required Scopes & Least Privilege</h2>
+      <ul>
+        <li><code>read:jira-work</code>: Read Jira issues, comments, attachments, and remote Confluence links for compliance evaluation.</li>
+        <li><code>write:jira-work</code>: Support Rovo agent compliance annotation workflows inside Jira Cloud.</li>
+        <li><code>read:confluence-content.summary</code>: Validate linked SOP and runbook page references.</li>
+        <li><code>storage:app</code>: Persist seals, project policies, and drift alerts strictly within your Atlassian site boundary.</li>
+      </ul>
+
+      <h2>4. Data Retention & Deletion</h2>
+      <p>Uninstalling ChangeGate from your Atlassian Jira site removes Forge App Storage access cleanly in accordance with Atlassian Cloud tenant lifecycle policies. No copies exist outside Atlassian Forge.</p>
+
+      <h2>5. Contact</h2>
+      <p>Security inquiries or audit questionnaires: open a security ticket via <a href="https://github.com/aap0410/changegate-forge-codegeist-2026/issues" target="_blank" rel="noopener">GitHub Issues</a> or email <code>aap0410@gmail.com</code>.</p>
+    </article>
+  </main>
+</body>
+</html>
